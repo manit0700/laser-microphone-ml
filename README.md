@@ -7,6 +7,12 @@ Microphone project. The goal of the proof-of-concept is to recognize spoken
 digits **0-9** and output **"unknown"** when the input is unclear, noisy, or not
 a digit.
 
+**Start here:** [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) explains the
+whole project end to end — hardware, signal path, models, training stages,
+results on real laser recordings (81.9 % on 160 held-out clips) and open work.
+Sections 1–4 below describe the early design, written before real laser data
+existed.
+
 ---
 
 ## Quick Start — Run the Live Demo
