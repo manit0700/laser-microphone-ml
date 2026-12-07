@@ -13,6 +13,13 @@ results on real laser recordings (81.9 % on 160 held-out clips) and open work.
 Sections 1–4 below describe the early design, written before real laser data
 existed.
 
+**Video:** [48-second explainer](docs/laser_mic_explainer.mp4) ·
+**Poster:** [docs/laser_mic_poster.png](docs/laser_mic_poster.png)
+
+![Live demo: dashboard and the glass tank](docs/images/demo_dashboard_and_glass_tank.jpg)
+
+![Prototype electronics, top view](docs/images/prototype_electronics_top_view.jpg)
+
 ---
 
 ## Quick Start — Run the Live Demo

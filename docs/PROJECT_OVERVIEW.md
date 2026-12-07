@@ -21,22 +21,96 @@ input is noise, silence or not a digit.
 A normal microphone sits next to the laser path as a reference channel, so the
 two can be compared live on the same dashboard.
 
-## 2. Hardware chain
+## 2. Hardware side
 
-Source: team poster, `docs/laser_mic_poster.png`.
+### Watch and look first
 
-| Stage | Part |
+- **Explainer video (48 s):** [laser_mic_explainer.mp4](laser_mic_explainer.mp4) —
+  how the beam, detector and model fit together. The waveform and spectrogram
+  in the video are illustrations, not recordings.
+- **Poster:** [laser_mic_poster.png](laser_mic_poster.png)
+- **Prototype photo set:** [laser_mic_prototype_showcase.pdf](laser_mic_prototype_showcase.pdf)
+
+![Live demo: dashboard on the display with the glass tank in front](images/demo_dashboard_and_glass_tank.jpg)
+
+*Demo setup, 19 November 2026. The glass tank is the vibrating surface. The
+display shows `signal_dashboard2.py`: raw and band-passed waveforms for the
+standard microphone (top) and the laser channel (bottom), their spectrograms,
+and a prediction tile with confidence for each channel.*
+
+![Prototype electronics, top view](images/prototype_electronics_top_view.jpg)
+
+*Prototype enclosure, top view. Left: aluminium housing on Del-Tron positioning
+stages with micrometer adjustment, and below it a spring-loaded three-screw
+adjustable mount. Centre: power board. Right: mains power supply. Bottom right: the
+analog/ADC board (two MAX9814 amplifier modules, oscillator, PCM1808 ADC
+module) connected by ribbon cable to the Jetson's 40-pin header.*
+
+### Signal chain
+
+```
+voice -> air pressure -> glass panel vibrates
+      -> 650 nm laser reflects off the glass; the reflected beam moves with the vibration
+      -> OPT101 photodetector: light variation -> voltage
+      -> MAX9814 amplifier (modified for the laser channel)
+      -> PCM1808 ADC, clocked by a 12.288 MHz oscillator -> digital audio
+      -> Jetson Orin Nano Super (40-pin header) -> software in section 3
+```
+
+A standard microphone with its own MAX9814 amplifier feeds the second ADC
+input, so every laser reading has a reference recorded at the same instant.
+
+### Parts
+
+Sources: team poster (`laser_mic_poster.png`) for the part list; the top-view
+photo above for the power and mounting parts.
+
+| Stage | Part | Role |
+|---|---|---|
+| Light source | 650 nm laser | beam reflected off the glass |
+| Vibrating surface | glass side panel of an aquarium | moves with the speech sound pressure |
+| Detector | OPT101 photodetector | converts reflected light into a voltage |
+| Amplifier | MAX9814 module, modified for the laser channel | raises the detector signal to ADC level |
+| Reference channel | microphone on a second MAX9814 module | comparison system |
+| ADC | PCM1808 stereo, 48 kHz | digitises both channels |
+| Clock | 12.288 MHz crystal oscillator | master clock for the ADC |
+| Computer | NVIDIA Jetson Orin Nano Super | DSP, models and dashboard, all local |
+| Alignment | Del-Tron precision positioning stages (model 101 visible in the photo) | fine positioning of the detector |
+| Power | mains supply (Mean Well IRM-60-12ST visible) and Hi-Link converter modules on a separate board | supply rails for the electronics |
+
+### How the Jetson reads it
+
+- The ADC appears as a 2-channel audio input. Capture is 48 kHz, 32-bit
+  integer samples, blocks of 12,288 frames (`signal_backend.py`, `_DAQSource`).
+- **Channel 0 = standard microphone, channel 1 = laser**
+  (`signal_dashboard2.py`, `signal_backend.py`).
+- The hardware team's DSP script `dsp4ch_c.py` applies a 6th-order Butterworth
+  band-pass, 200–8000 Hz, for the on-screen traces. The laser classifier uses a
+  narrower 200–3800 Hz band (section 3), because the model works at 8 kHz.
+- Tools: `scripts/test_daq_signal.py` (is each channel alive, quiet level
+  against speaking level), `scripts/record_daq_wav.py` (labelled recordings per
+  channel). Interface contract: `laser_daq_interface.md`,
+  `hardware_ml_input_contract.md`. Jetson setup: `linux_jetson_setup.md`.
+
+### Hardware history
+
+| When | What |
 |---|---|
-| Light source | 650 nm laser |
-| Vibrating surface | glass side panel of an aquarium |
-| Detector | OPT101 photodetector |
-| Amplifier | MAX9814 (modified for the laser channel) |
-| ADC | PCM1808 stereo, 48 kHz, 12.288 MHz oscillator |
-| Computer | NVIDIA Jetson Orin Nano Super |
-| Alignment | Del-Tron precision positioning stages |
+| Sprint 4 | ADC could not be used: the crystal oscillator was missing. Software was tested on saved and simulated files meanwhile (Sprint 4 report). |
+| Sprint 6 | PCM1808 capture working on the Jetson as a live source; team goal of modifying the laser microphone to raise its sensitivity to speech; band-pass filter tested on live signals (Sprint 6 report). |
+| 12 October | First laser session measured: raw laser signal about 96 % mains hum; in the 200–4000 Hz band, speech was about 2× the noise floor (`EXPERIMENTS.md` Exp 6, Jetson). |
+| Sprint 6–7 | Optical upgrades listed in the sprint plan as in progress: laser-drilled pinhole, focusing lens, 650 nm optical band-pass filter (source: sprint reports; final installation state not recorded in this repository). |
+| 11–18 November | Real laser recording sessions used for the final model. |
+| 18 November, late | Laser channel flat at RMS ≈ 0.63, no response to speech; microphone channel normal (`scripts/test_daq_signal.py`, Jetson). Not resolved. |
 
-The ADC is stereo: **channel 0 = standard microphone, channel 1 = laser**
-(`signal_dashboard2.py`, `signal_backend.py`).
+### What is not documented here
+
+These were never supplied to the software side, so nothing is stated about them:
+schematics and wiring diagram, the exact MAX9814 modification, laser model,
+output power and safety class (the hardware lead described the lasers as "grade
+level 1" and "grade level 3"; unconfirmed, see
+`results/sprint8_final/HARDWARE_SPEC_MISSING.md`), distances and angles of the
+optical layout, and a bill of materials with costs.
 
 ## 3. Signal path in software
 
